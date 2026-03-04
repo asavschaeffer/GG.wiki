@@ -22,7 +22,7 @@ Each game tests a specific capability. Ordered by complexity.
 
 | Page                     | What It Tests                                                                   | Status      |
 | ------------------------ | ------------------------------------------------------------------------------- | ----------- |
-| **[Snake](games/snake)**       | Movement, growth, conditional self-collision, simple play styles                | Complete    |
-| **[Pac-Man](games/pacman)**    | Multi-entity, enemy AI, buff-conditional rules, spatial reasoning               | Designed    |
-| **[Survivor](games/survivor)** | Massive entity scale, build paths, wave structure, extreme archetype divergence | Fantasizing |
-| **[Chess](games/chess)**       | No physics, turn-based, two-player — proves game-agnosticism                    | AlphaGONE   |
+| **[Snake](snake)**       | Movement, growth, conditional self-collision, simple play styles                | Complete    |
+| **[Pac-Man](pacman)**    | Multi-entity, enemy AI, buff-conditional rules, spatial reasoning               | Designed    |
+| **[Survivor](survivor)** | Massive entity scale, build paths, wave structure, extreme archetype divergence | Fantasizing |
+| **[Chess](chess)**       | No physics, turn-based, two-player — proves game-agnosticism                    | AlphaGONE   |

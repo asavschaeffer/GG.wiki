@@ -7,7 +7,7 @@
 - [Analysis](analysis)
 
 **Games**
-- [Snake](games/snake)
-- [Pac-Man](games/pacman)
-- [Survivor](games/survivor)
-- [Chess](games/chess)
+- [Snake](snake)
+- [Pac-Man](pacman)
+- [Survivor](survivor)
+- [Chess](chess)
