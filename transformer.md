@@ -41,6 +41,7 @@ Names are short (~5-15 chars), independent sequences. Game traces are:
 - Hierarchical (ticks contain events, episodes contain ticks)
 
 This may require:
+
 - Larger context window (block_size >> 16)
 - More layers to capture hierarchical structure
 - Positional encoding that respects tick boundaries
@@ -75,6 +76,7 @@ Start with absolute learned. Revisit if the model struggles with long sequences.
 Standard causal (left-to-right) attention. Each token attends to all previous tokens in the context window.
 
 Potential refinements:
+
 - **Snapshot attention**: Tokens always attend to the most recent snapshot, even if it's outside the normal window. (Requires architectural modification.)
 - **Tick-local attention**: Within a tick, tokens attend to each other bidirectionally (simultaneous events). Between ticks, causal only.
 - **Sliding window + global**: Local attention for recent events, global attention for snapshots.
@@ -86,6 +88,7 @@ Start with standard causal. These are optimizations for when it works but not we
 Cross-entropy on next-token prediction, same as microgpt. All tokens weighted equally.
 
 Possible refinements:
+
 - **Weighted loss**: Higher weight on high-salience events (collisions, deaths) vs. movement tokens. Forces the model to prioritize rule learning over trajectory prediction.
 - **Masked loss**: Don't compute loss on snapshot tokens (they're deterministic). Only predict deltas and events.
 - **Auxiliary losses**: Predict game-over probability, current score, buff state as side objectives.
@@ -105,6 +108,7 @@ Start with uniform cross-entropy. Add weighting if the model learns movement but
 ### Curriculum
 
 Possible progression:
+
 1. Train on random agent data (learn physics — movement, walls, collisions)
 2. Add heuristic agent data (learn strategies — food-seeking, enemy-avoidance)
 3. Add mixed data (learn to distinguish play styles)
@@ -113,14 +117,26 @@ Or just train on everything at once and let the model sort it out.
 
 ### Hyperparameters
 
-| Parameter | microgpt | Proposed Phase 1 | Notes |
-|-----------|----------|-------------------|-------|
-| n_layer | 1 | 2-4 | Need hierarchy for tick structure |
-| n_embd | 16 | 32-64 | Larger vocab needs more capacity |
-| block_size | 16 | 64-128 | Game episodes are longer |
-| n_head | 4 | 4-8 | More heads for parallel patterns |
-| learning_rate | 0.01 | 0.001-0.01 | Standard range |
-| num_steps | 1000 | 5000-50000 | More data, more steps |
+| Parameter     | microgpt | Snake PoC (Actual) | Notes                             |
+| ------------- | -------- | ------------------ | --------------------------------- |
+| vocab_size    | ~27      | 74                 | Game events vs characters         |
+| n_layer       | 1        | 2                  | Need hierarchy for tick structure |
+| n_embd        | 16       | 32                 | Larger vocab needs more capacity  |
+| block_size    | 16       | 64                 | Game episodes are longer          |
+| n_head        | 4        | 4                  | Attention heads                   |
+| head_dim      | 4        | 8                  | n_embd / n_head                   |
+| parameters    | ~1.2K    | ~31K               | Total trainable params            |
+| learning_rate | 0.01     | 0.001              | Adam optimizer                    |
+| num_steps     | 1000     | 5000               | Training iterations               |
+
+**Training Data:** 200 episodes from mixed agents (40% Random, 40% Greedy, 20% WallFollower)
+
+**Results:**
+
+- Loss: 4.47 → 0.25 (random baseline: ln(74) ≈ 4.3)
+- Physical validity: 95%
+- Rule validity: 100%
+- Structural validity: 45%\* — low due to 64-token context limit causing mid-sequence truncation
 
 ---
 
@@ -135,12 +151,14 @@ Same as microgpt inference: sample from the predicted distribution, feed back as
 ```
 
 Temperature controls diversity:
+
 - Low temp → most likely continuation (stereotyped play)
 - High temp → diverse but potentially invalid sequences
 
 ### Validity checking
 
 A sampled trace is "valid" if:
+
 - Structural tokens appear in correct order ([TICK] separates events, [SNAP] contains state)
 - Movement respects grid boundaries
 - Collision events match entity positions
@@ -151,6 +169,7 @@ Validity rate at temperature T is a key metric.
 ### Conditional generation
 
 Seed the model with a partial trace and let it continue:
+
 - Seed with aggressive play → does it continue aggressively?
 - Seed with a snapshot near an enemy → does it predict danger?
 - Seed with buff activation → does it predict enemy hunting?

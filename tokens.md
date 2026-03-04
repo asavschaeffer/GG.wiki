@@ -23,11 +23,13 @@ Every tick, emit the full game state as a token sequence.
 Each bracketed unit is one or more tokens. Positions, scores, entity states — everything, every tick.
 
 **Pros:**
+
 - Complete information at every point in the sequence
 - Model never needs to reconstruct state from history
 - Simple to implement
 
 **Cons:**
+
 - Massive redundancy — most state doesn't change per tick
 - Sequence length explodes with entity count
 - Signal (meaningful events) buried in noise (unchanged state)
@@ -48,11 +50,13 @@ Only emit what changed since the last tick.
 ```
 
 **Pros:**
+
 - Compact — sequence length proportional to activity, not state size
 - Every token is meaningful
 - Natural fit for the premise ("invariance = absence of tokens")
 
 **Cons:**
+
 - Model must implicitly track state across the full sequence to know what's where
 - Long-range dependencies become critical (where WAS the enemy?)
 - Errors compound — one misunderstood event corrupts the implicit state
@@ -76,16 +80,19 @@ Periodic full-state snapshots with delta events between them.
 ```
 
 **Pros:**
+
 - Bounded state reconstruction — model never needs to look back further than the last snapshot
 - Natural "working memory refresh" — attention can anchor on snapshots
 - Snapshot frequency is a tunable knob
 
 **Cons:**
+
 - Snapshot tokens are "dead" tokens from a prediction standpoint — they're deterministic given the deltas
 - Adds complexity to the tokenizer
 - Optimal snapshot frequency is game-dependent
 
 **Snapshot frequency as hyperparameter:**
+
 - Every tick → degenerates to pure facts
 - Never → degenerates to pure deltas
 - Every N ticks → the sweet spot, but what N?
@@ -109,11 +116,13 @@ BPE:    [MOVE_R_x3_COLLECT]    ← learned compound token
 **VQ-VAE on state:** Encode game state frames with a vector quantizer. The codebook entries become tokens. Fully learned, no hand-engineering.
 
 **Pros:**
+
 - No assumptions about what's meaningful
 - Compression adapts to the actual data distribution
 - Could discover structure humans wouldn't think to encode
 
 **Cons:**
+
 - Loses interpretability — tokens become opaque
 - Harder to evaluate ("does this sequence obey the rules?" requires decoding)
 - Requires a pre-training phase to build the vocabulary
@@ -139,12 +148,14 @@ Phase 3: Compound token
 ```
 
 **Pros:**
+
 - Starts interpretable, stays interpretable
 - Compression is grounded in game semantics (co-occurring events ARE the same event)
 - Vocabulary grows organically from data
 - Directly implements the premise's "frequently co-occurring transitions may be merged"
 
 **Cons:**
+
 - Requires enough data to identify stable co-occurrences
 - Compound tokens may mask internal structure the model could learn from
 - Need a threshold for "frequent enough to merge"
@@ -203,28 +214,65 @@ Start with **absolute** for simplicity. Relative is a refinement.
 
 ---
 
+## Snake PoC: Actual 74-Token Vocabulary
+
+The Snake proof-of-concept uses exactly 74 tokens:
+
+| Category        | Tokens                                                               | Count  |
+| --------------- | -------------------------------------------------------------------- | ------ |
+| **Structural**  | `BOS`, `EOS`, `TICK`, `SNAP`                                         | 4      |
+| **Entity**      | `PLAYER`, `FOOD`, `WALL`                                             | 3      |
+| **Direction**   | `DIR_U`, `DIR_D`, `DIR_L`, `DIR_R`                                   | 4      |
+| **Input**       | `INPUT_U`, `INPUT_D`, `INPUT_L`, `INPUT_R`                           | 4      |
+| **Position X**  | `X0`–`X9`                                                            | 10     |
+| **Position Y**  | `Y0`–`Y9`                                                            | 10     |
+| **Event Types** | `MOVE`, `EAT`, `GROW`, `DIE_WALL`, `DIE_SELF`, `FOOD_SPAWN`, `SCORE` | 7      |
+| **Values**      | `V0`–`V10`                                                           | 11     |
+| **Length**      | `LEN1`–`LEN20`, `LEN_LONG`                                           | 21     |
+| **Total**       |                                                                      | **74** |
+
+### Sample Token Sequence
+
+```
+BOS SNAP PLAYER X5 Y5 DIR_R LEN1 FOOD X8 Y6 SCORE V0
+  TICK INPUT_L MOVE X4 Y5
+  TICK INPUT_D MOVE X4 Y6
+  TICK INPUT_D MOVE X4 Y7
+  TICK INPUT_R MOVE X5 Y7
+  TICK INPUT_R MOVE X6 Y7
+  ...
+```
+
+The vocabulary covers structural markers, entities, positions, directions, event types, and values — everything needed to encode Snake gameplay as a discrete sequence.
+
+---
+
 ## Encoding Examples
 
 ### Snake: "move right, eat food, grow"
 
 **Pure facts:**
+
 ```
 [SNAP] [PLAYER] [X5] [Y3] [LEN 4] [FOOD] [X6] [Y3] [SCORE 10]
 [SNAP] [PLAYER] [X6] [Y3] [LEN 5] [FOOD] [X2] [Y7] [SCORE 11]
 ```
 
 **Pure deltas:**
+
 ```
 [INPUT_R] [MOVE] [PLAYER] [X6] [Y3] [COLLECT] [FOOD] [GROW] [+1] [SPAWN] [FOOD] [X2] [Y7]
 ```
 
 **Hybrid:**
+
 ```
 [SNAP] [PLAYER] [X5] [Y3] [LEN 4] [FOOD] [X6] [Y3] [SCORE 10]
 [INPUT_R] [MOVE] [COLLECT] [GROW] [SPAWN] [FOOD] [X2] [Y7]
 ```
 
 **Co-occurrence compressed:**
+
 ```
 [SNAP] ...
 [INPUT_R] [EAT_AND_GROW] [FOOD_RESPAWN] [X2] [Y7]
@@ -234,13 +282,13 @@ Start with **absolute** for simplicity. Relative is a refinement.
 
 ## Hyperparameters
 
-| Parameter | Range | Effect |
-|-----------|-------|--------|
-| Salience threshold | 0-4 | Filters which events become tokens |
-| Snapshot frequency | 1-∞ ticks | Facts vs. deltas balance |
-| Co-occurrence merge threshold | count | When to create compound tokens |
-| Position encoding | abs/rel | Vocab size vs. tracking burden |
-| Max entity count | int | Bounds entity token vocab |
+| Parameter                     | Range     | Effect                             |
+| ----------------------------- | --------- | ---------------------------------- |
+| Salience threshold            | 0-4       | Filters which events become tokens |
+| Snapshot frequency            | 1-∞ ticks | Facts vs. deltas balance           |
+| Co-occurrence merge threshold | count     | When to create compound tokens     |
+| Position encoding             | abs/rel   | Vocab size vs. tracking burden     |
+| Max entity count              | int       | Bounds entity token vocab          |
 
 ---
 

@@ -2,6 +2,8 @@
 
 The layer between a game and the tokenizer. Game-agnostic by design — any game that can emit structured events can feed the pipeline.
 
+For the philosophical foundation — why events are the unit of meaning, collision-defined semantics, and the Wittgensteinian framing — see [Theory](theory).
+
 ---
 
 ## Responsibility
@@ -44,10 +46,12 @@ Events are the atoms. The tokenizer decides how to encode them.
 Two extremes:
 
 **Maximalist**: Every state change is an event. Player moved? Event. Enemy moved? Event. Score changed? Event. Timer decremented? Event.
+
 - Pro: Nothing is lost. The event log is a perfect reconstruction of gameplay.
 - Con: Noisy. Most ticks produce many events, most of which are boring (enemy pathfinding steps, timers ticking).
 
 **Minimalist**: Only "meaningful" transitions. Collisions, deaths, collections, phase changes.
+
 - Pro: Clean signal. Every event matters.
 - Con: Who decides what's meaningful? This bakes in assumptions about what the model should learn.
 
@@ -96,5 +100,21 @@ Option 3 is the most informative but requires the game to know its own causal gr
 
 ## Connections
 
-- This layer is essentially an **event sourcing** write model. The event log is the source of truth; any state can be reconstructed by replaying events.
-- The salience levels relate to **information-theoretic surprise** — high-salience events carry more bits. A future refinement could compute salience dynamically from the model's own prediction confidence.
+### Event Sourcing
+
+This layer is essentially an **event sourcing** write model. The connection is nearly 1:1:
+
+| Event Sourcing      | Game Grammar                             |
+| ------------------- | ---------------------------------------- |
+| Event log           | Token sequence                           |
+| Projection function | Transformer's learned prediction         |
+| Snapshots           | Periodic state snapshots in the sequence |
+| Event schema        | Vocabulary design                        |
+
+The event log is the source of truth; any state can be reconstructed by replaying events. The token sequence is an event log. The transformer learns the projection function. Snapshots are snapshots. The vocabulary is the event schema.
+
+See [Theory](theory) for more on the philosophical foundations.
+
+### Information Theory
+
+The salience levels relate to **information-theoretic surprise** — high-salience events carry more bits. A future refinement could compute salience dynamically from the model's own prediction confidence.

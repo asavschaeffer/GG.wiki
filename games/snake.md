@@ -94,6 +94,7 @@ LEN n
 ```
 
 Body is tricky — it can be long. Options:
+
 - Full body positions (verbose, complete)
 - Head + direction + length (compact, body is deterministic from move history)
 - Head + tail + length (compromise)
@@ -118,18 +119,23 @@ These should emerge as distinct patterns in the event sequences without any labe
 ## Agents for Data Generation
 
 ### Random agent
+
 Pick a random legal action each tick. Won't produce strategies but will explore the event space (and die a lot).
 
 ### Greedy agent
+
 Always move toward food (Manhattan distance). Simple heuristic, produces "direct chaser" traces.
 
 ### Wall-following agent
+
 Prefer moves that keep a wall adjacent. Produces "wall hugger" traces.
 
 ### Hamiltonian agent
+
 Follow a fixed Hamiltonian cycle through the grid. Never dies (if the cycle exists), produces "space filler" traces. Boring but perfect — useful baseline.
 
 ### Mixed agent
+
 Randomly switch between strategies every N ticks. Produces stance-shifting data.
 
 ---
@@ -140,3 +146,51 @@ Randomly switch between strategies every N ticks. Produces stance-shifting data.
 - **Food count**: Single food is classic. Multiple food items add complexity (which to target?) but also richer strategy.
 - **Speed**: Does the snake speed up as it grows? Classic Snake does. Adds a temporal dynamic.
 - **Body in tokens**: How to represent the growing body efficiently? This is a Snake-specific tokenization challenge.
+
+---
+
+## Proof of Concept Results
+
+Snake was the first game tested. The proof-of-concept trained a 31K-parameter transformer on 200 episodes from mixed agents.
+
+### Training Configuration
+
+| Parameter      | Value                                                   |
+| -------------- | ------------------------------------------------------- |
+| Model          | 2-layer, 32-dim, 4-head transformer                     |
+| Context window | 64 tokens                                               |
+| Vocabulary     | 74 tokens                                               |
+| Training data  | 200 episodes (40% Random, 40% Greedy, 20% WallFollower) |
+| Training steps | 5000                                                    |
+
+### Results
+
+| Metric                  | Result                                                  |
+| ----------------------- | ------------------------------------------------------- |
+| **Loss**                | 4.47 → 0.25 (random baseline: ln(74) ≈ 4.3)             |
+| **Physical validity**   | **95%** — moves are adjacent cells, positions in bounds |
+| **Rule validity**       | **100%** — EAT→GROW+FOOD_SPAWN, DIE→EOS                 |
+| **Structural validity** | 45%\*                                                   |
+
+_\*Structural validity is low because the model often hits the 64-token context limit mid-sequence without generating EOS. The test expects complete BOS→EOS episodes — the model generates valid gameplay that simply runs longer than the context window allows._
+
+### What the Model Learned
+
+Sampled sequences read like real Snake games. The model learned:
+
+- **Movement**: One cell per tick in the direction of input
+- **Eating**: Food collection triggers growth and food respawn
+- **Death**: Wall collision and self-collision end the episode
+- **Physics**: Positions stay within bounds, no teleportation
+
+### Sample Token Sequence
+
+```
+BOS SNAP PLAYER X5 Y5 DIR_R LEN1 FOOD X8 Y6 SCORE V0
+  TICK INPUT_L MOVE X4 Y5
+  TICK INPUT_D MOVE X4 Y6
+  TICK INPUT_D MOVE X4 Y7
+  TICK INPUT_R MOVE X5 Y7
+  TICK INPUT_R MOVE X6 Y7
+  ...
+```

@@ -13,6 +13,7 @@ Progressive levels of "does it work?" — each tier subsumes the previous.
 The model generates token sequences that could describe real gameplay.
 
 **Tests:**
+
 - Structural validity — tick boundaries, snapshot format, BOS/EOS placement
 - Physical validity — movements stay in bounds, entities don't teleport
 - Rule validity — collisions produce correct effects, buffs modify outcomes
@@ -27,6 +28,7 @@ The model generates token sequences that could describe real gameplay.
 The model has learned that context changes outcomes.
 
 **Tests:**
+
 - Seed with buff-active state → model predicts enemy removal on collision (not death)
 - Seed with snake length > threshold → model predicts self-collision as possible
 - Seed with high score → model predicts faster enemies (if the game has difficulty scaling)
@@ -40,11 +42,13 @@ The model has learned that context changes outcomes.
 The model has learned that different behavioral patterns exist as statistical regularities.
 
 **Tests:**
+
 - Generate long traces and cluster them by behavioral features
 - Seed with different "opening moves" and observe if distinct strategies emerge
 - Compare generated trace distributions to known agent types used in training
 
 **Method:**
+
 1. Extract features from generated traces (% time near walls, food collection rate, enemy proximity tolerance, buff usage patterns)
 2. Cluster in feature space (k-means, DBSCAN, or just PCA + visual inspection)
 3. Compare clusters to ground-truth agent labels (if training data includes labeled agents)
@@ -58,6 +62,7 @@ The model has learned that different behavioral patterns exist as statistical re
 A "stance" is a behavioral mode that persists for multiple ticks then transitions.
 
 Examples:
+
 - **Farming**: prioritizing safe resource collection
 - **Aggression**: seeking power-ups then engaging enemies
 - **Evasion**: avoiding all threats, sacrificing score
@@ -68,6 +73,7 @@ Examples:
 Stances should appear as **clusters in the model's hidden representations over time**, not just in aggregate trace statistics.
 
 Method:
+
 1. Run a trace through the trained model
 2. At each tick, extract the residual stream (hidden state after all layers)
 3. Project hidden states into 2D (PCA/t-SNE/UMAP)
@@ -75,6 +81,7 @@ Method:
 5. Look for clusters that correspond to behavioral modes
 
 If stances are real, you'll see:
+
 - Distinct clusters in hidden space
 - Transitions between clusters that correspond to game events (got a buff → shift from evasion to aggression)
 - Different agent types occupying different regions
@@ -88,6 +95,7 @@ farming →(get buff)→ aggression →(buff expires)→ evasion →(safe area)�
 ```
 
 If the model has learned this, you can:
+
 - Predict when a player will shift stances
 - Identify the triggers (game events that cause transitions)
 - Classify players by their transition graphs (some players never go aggressive, some always do after a buff)
@@ -126,6 +134,7 @@ The long-term goal from the premise: identify player archetypes and give them un
 ### Classification method
 
 Don't need the full transformer for classification. Once archetypes are defined:
+
 - Extract behavioral features from a player's event trace
 - Nearest-archetype in feature space
 - Or: feed the trace into the transformer, read the hidden state, classify from that
@@ -133,6 +142,7 @@ Don't need the full transformer for classification. Once archetypes are defined:
 ### Adaptation over time
 
 Players' styles evolve. The system should:
+
 - Track archetype over a sliding window, not lifetime aggregate
 - Detect stance shifts and update accordingly
 - Offer new skills when the player's style changes (reward experimentation)
@@ -143,26 +153,30 @@ Players' styles evolve. The system should:
 
 ### vs. MuZero / Dreamer
 
-| Aspect | World Model (MuZero) | This System |
-|--------|---------------------|-------------|
-| Goal | Optimal play | Understand play |
-| Learns | Latent dynamics + value | Event grammar |
-| Interpretable | No (latent space) | Yes (token sequences) |
-| Archetypes | Not applicable | Core output |
-| Requires reward | Yes | No |
-| Data | Self-play | Any player |
+| Aspect           | MuZero / Dreamer          | Game Grammar             |
+| ---------------- | ------------------------- | ------------------------ |
+| State            | Learned continuous latent | Explicit symbolic tokens |
+| World model      | Neural dynamics function  | Next-token prediction    |
+| Interpretability | Opaque                    | Readable by construction |
+| Objective        | Maximize reward           | Predict what happens     |
+| Output           | Optimal policy            | Behavioral grammar       |
+| Archetypes       | Not applicable            | Core output              |
+| Requires reward  | Yes                       | No                       |
+| Data             | Self-play                 | Any player               |
 
 Key distinction: MuZero is **prescriptive** (what should happen), this is **descriptive** (what does happen). The Wittgensteinian framing is explicitly anti-prescriptive — grammar describes use, it doesn't dictate it.
 
+See [Theory](theory) for the philosophical foundation.
+
 ### vs. Traditional Player Modeling
 
-| Aspect | Feature Engineering | This System |
-|--------|-------------------|-------------|
-| Features | Hand-designed (KDA, heatmap) | Learned from event sequences |
-| Archetypes | Pre-defined (Bartle types) | Emergent |
-| Temporal | Usually aggregate stats | Full sequence modeling |
-| Game-specific | Yes (features per game) | No (events per game, model is shared) |
-| Discovers new types | No | Yes |
+| Aspect              | Feature Engineering          | This System                           |
+| ------------------- | ---------------------------- | ------------------------------------- |
+| Features            | Hand-designed (KDA, heatmap) | Learned from event sequences          |
+| Archetypes          | Pre-defined (Bartle types)   | Emergent                              |
+| Temporal            | Usually aggregate stats      | Full sequence modeling                |
+| Game-specific       | Yes (features per game)      | No (events per game, model is shared) |
+| Discovers new types | No                           | Yes                                   |
 
 ---
 
